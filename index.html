@@ -66,6 +66,14 @@
     .stars.sm .star:hover { transform:none; }
     .setup { background:#3b3100; color:#ffe9a6; padding:14px; border-radius:10px; margin-bottom:16px; }
     .top-actions { display:flex; gap:8px; align-items:center; }
+    .review-actions { display:flex; align-items:center; gap:10px; }
+    .delete-review { background:transparent; color:var(--err); border:1px solid #874b48; padding:4px 10px; font-size:1.1rem; line-height:1.2; }
+    .apps-card { margin-top:14px; }
+    .app-links { display:flex; flex-wrap:wrap; gap:9px; margin-top:12px; }
+    .app-links a { display:inline-block; text-decoration:none; border:1px solid var(--accent); border-radius:8px; padding:9px 13px; color:var(--accent); font-weight:600; overflow-wrap:anywhere; }
+    .promo-row { display:flex; gap:10px; align-items:flex-start; margin:14px 0; color:var(--ink); }
+    .promo-row input { width:auto; margin-top:5px; }
+    .promo-card { margin-bottom:14px; }
     @media (max-width:420px) { .card { padding:17px; } .star { width:2.25rem; height:2.25rem; font-size:2.25rem; } }
   </style>
 </head>
@@ -98,8 +106,8 @@
 
   <section id="loginView" class="card hide">
     <h2>Admin login</h2>
-    <p class="hint">Sign in with the admin username and the password for its Firebase Authentication account.</p>
-    <label for="user">Username</label>
+    <p class="hint">Sign in with the admin email address and its Firebase Authentication password.</p>
+    <label for="user">Admin username or email</label>
     <input id="user" autocomplete="username" autocapitalize="characters">
     <label for="pass">Password</label>
     <input id="pass" type="password" autocomplete="current-password">
@@ -110,16 +118,42 @@
     <div class="msg err hide" id="loginMsg" role="alert"></div>
   </section>
 
+  <section id="promoGate" class="card hide">
+    <h2>Stay updated?</h2>
+    <p class="hint">Would you like to receive promotional emails about our apps? This is optional.</p>
+    <label class="promo-row" for="promoGateCheck">
+      <input id="promoGateCheck" type="checkbox">
+      <span>Yes, I would like to receive promotional emails about these apps.</span>
+    </label>
+    <button id="continueAdmin" type="button">Continue to admin panel</button>
+  </section>
+
   <section id="adminView" class="hide">
     <div class="card">
       <div class="summary">
         <div><div class="big" id="avg">–</div><div class="hint">overall out of 5</div></div>
         <div><div class="stars sm" id="avgStars"></div><div class="hint" id="count">0 reviews</div></div>
       </div>
+      <div class="promo-row">
+        <input id="promoPanelCheck" type="checkbox">
+        <label for="promoPanelCheck" style="margin:0">Receive promotional emails about our apps (optional)</label>
+      </div>
+      <div class="hint" id="promoStatus">Your preference is saved on this browser only.</div>
       <button class="ghost" id="logoutBtn" type="button">Log out</button>
       <div class="msg hide" id="adminMsg" role="status"></div>
     </div>
     <div class="card" style="margin-top:14px" id="list"></div>
+    <div class="card apps-card">
+      <h2>View more apps</h2>
+      <p class="hint">Explore our other apps.</p>
+      <div class="app-links">
+        <a href="https://zyclolix-desk.vercel.app" target="_blank" rel="noopener noreferrer">Zyclolix Desk</a>
+        <a href="https://zyclolix-audio-tool.vercel.app" target="_blank" rel="noopener noreferrer">Zyclolix Audio Tool</a>
+        <a href="https://zivobular.vercel.app" target="_blank" rel="noopener noreferrer">Zivobular</a>
+        <a href="https://zivoformfit.vercel.app" target="_blank" rel="noopener noreferrer">Zivo FormFit</a>
+        <a href="https://zyclolix-links.vercel.app" target="_blank" rel="noopener noreferrer">Zyclolix Links</a>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -127,7 +161,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import {
     getFirestore, collection, addDoc, serverTimestamp,
-    query, orderBy, onSnapshot
+    query, orderBy, onSnapshot, deleteDoc, doc
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
   import {
     getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
@@ -196,9 +230,9 @@
   });
 
   function showView(view) {
-    ["rateView", "loginView", "adminView"].forEach(id => $(id).classList.toggle("hide", id !== view));
+    ["rateView", "loginView", "promoGate", "adminView"].forEach(id => $(id).classList.toggle("hide", id !== view));
     $("loginBtn").classList.toggle("hide", view !== "rateView");
-    $("title").textContent = view === "adminView" ? "All reviews" : view === "loginView" ? "Admin login" : "Rate your visit";
+    $("title").textContent = view === "adminView" ? "All reviews" : view === "loginView" ? "Admin login" : view === "promoGate" ? "Email preferences" : "Rate your visit";
   }
 
   function showMessage(el, message, type = "err") {
@@ -288,12 +322,33 @@
     try {
       await signInWithEmailAndPassword(auth, ADMIN_EMAIL, password);
       $("pass").value = "";
+      $("promoGateCheck").checked = localStorage.getItem("reviewPromoOptIn") === "true";
+      showView("promoGate");
     } catch (error) {
       console.error("Admin login failed:", error);
       showMessage(msg, firebaseErrorMessage(error));
     } finally {
       $("doLogin").disabled = false;
     }
+  });
+
+  function savePromoPreference(checked) {
+    localStorage.setItem("reviewPromoOptIn", checked ? "true" : "false");
+    $("promoGateCheck").checked = checked;
+    $("promoPanelCheck").checked = checked;
+    $("promoStatus").textContent = checked
+      ? "Preference saved on this browser: opted in."
+      : "Preference saved on this browser: opted out.";
+  }
+
+  $("continueAdmin").addEventListener("click", () => {
+    savePromoPreference($("promoGateCheck").checked);
+    showView("adminView");
+    startReviewsListener();
+  });
+
+  $("promoPanelCheck").addEventListener("change", event => {
+    savePromoPreference(event.target.checked);
   });
 
   $("logoutBtn").addEventListener("click", async () => {
@@ -331,7 +386,8 @@
       return;
     }
 
-    for (const review of items) {
+    for (const item of items) {
+      const review = item.data;
       const wrapper = document.createElement("article");
       wrapper.className = "rev";
 
@@ -346,7 +402,28 @@
       ensureStars(stars);
       paintStars(stars, typeof review.stars === "number" ? review.stars : 0);
 
-      top.append(name, stars);
+      const reviewActions = document.createElement("div");
+      reviewActions.className = "review-actions";
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "delete-review";
+      removeButton.textContent = "×";
+      removeButton.setAttribute("aria-label", "Delete this review");
+      removeButton.title = "Delete review";
+      removeButton.addEventListener("click", async () => {
+        if (!confirm("Delete this review permanently?")) return;
+        removeButton.disabled = true;
+        try {
+          await deleteDoc(doc(db, "reviews", item.id));
+          showMessage($("adminMsg"), "Review deleted successfully.", "ok");
+        } catch (error) {
+          console.error("Deleting review failed:", error);
+          showMessage($("adminMsg"), firebaseErrorMessage(error));
+          removeButton.disabled = false;
+        }
+      });
+      reviewActions.append(stars, removeButton);
+      top.append(name, reviewActions);
 
       const when = document.createElement("div");
       when.className = "when";
@@ -372,7 +449,7 @@
 
     const reviewsQuery = query(reviewsRef, orderBy("createdAt", "desc"));
     stopReviewsListener = onSnapshot(reviewsQuery, snapshot => {
-      renderReviews(snapshot.docs.map(doc => doc.data()));
+      renderReviews(snapshot.docs.map(reviewDoc => ({ id: reviewDoc.id, data: reviewDoc.data() })));
       $("adminMsg").classList.add("hide");
     }, error => {
       console.error("Loading reviews failed:", error);
@@ -386,9 +463,17 @@
       stopReviewsListener = null;
     }
 
-    if (user) {
-      showView("adminView");
-      startReviewsListener();
+    if (user && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+      const optedIn = localStorage.getItem("reviewPromoOptIn") === "true";
+      $("promoGateCheck").checked = optedIn;
+      $("promoPanelCheck").checked = optedIn;
+      $("promoStatus").textContent = optedIn
+        ? "Preference saved on this browser: opted in."
+        : "Preference saved on this browser: opted out.";
+      showView("promoGate");
+    } else if (user) {
+      signOut(auth);
+      showView("rateView");
     } else {
       showView("rateView");
     }
