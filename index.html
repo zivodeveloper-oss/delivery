@@ -81,10 +81,25 @@
 <main>
   <header>
     <h1 id="title">Rate your visit</h1>
-    <button class="ghost" id="loginBtn" type="button">Admin login</button>
+    <div class="top-actions">
+      <button class="ghost" id="appsToggleBtn" type="button" aria-expanded="false" aria-controls="publicApps">View more app</button>
+      <button class="ghost" id="loginBtn" type="button">Admin login</button>
+    </div>
   </header>
 
   <div id="setup" class="setup hide" role="alert"></div>
+
+  <section id="publicApps" class="card apps-card hide" aria-label="More apps">
+    <h2>More apps</h2>
+    <p class="hint">Explore our other apps.</p>
+    <div class="app-links">
+      <a href="https://zyclolix-desk.vercel.app" target="_blank" rel="noopener noreferrer">Zyclolix Desk</a>
+      <a href="https://zyclolix-audio-tool.vercel.app" target="_blank" rel="noopener noreferrer">Zyclolix Audio Tool</a>
+      <a href="https://zivobular.vercel.app" target="_blank" rel="noopener noreferrer">Zivobular</a>
+      <a href="https://zivoformfit.vercel.app" target="_blank" rel="noopener noreferrer">Zivo FormFit</a>
+      <a href="https://zyclolix-links.vercel.app" target="_blank" rel="noopener noreferrer">Zyclolix Links</a>
+    </div>
+  </section>
 
   <section id="rateView" class="card">
     <h2>How was your experience?</h2>
@@ -143,17 +158,6 @@
       <div class="msg hide" id="adminMsg" role="status"></div>
     </div>
     <div class="card" style="margin-top:14px" id="list"></div>
-    <div class="card apps-card">
-      <h2>View more apps</h2>
-      <p class="hint">Explore our other apps.</p>
-      <div class="app-links">
-        <a href="https://zyclolix-desk.vercel.app" target="_blank" rel="noopener noreferrer">Zyclolix Desk</a>
-        <a href="https://zyclolix-audio-tool.vercel.app" target="_blank" rel="noopener noreferrer">Zyclolix Audio Tool</a>
-        <a href="https://zivobular.vercel.app" target="_blank" rel="noopener noreferrer">Zivobular</a>
-        <a href="https://zivoformfit.vercel.app" target="_blank" rel="noopener noreferrer">Zivo FormFit</a>
-        <a href="https://zyclolix-links.vercel.app" target="_blank" rel="noopener noreferrer">Zyclolix Links</a>
-      </div>
-    </div>
   </section>
 </main>
 
@@ -232,6 +236,12 @@
   function showView(view) {
     ["rateView", "loginView", "promoGate", "adminView"].forEach(id => $(id).classList.toggle("hide", id !== view));
     $("loginBtn").classList.toggle("hide", view !== "rateView");
+    $("appsToggleBtn").classList.toggle("hide", view !== "rateView");
+    if (view !== "rateView") {
+      $("publicApps").classList.add("hide");
+      $("appsToggleBtn").setAttribute("aria-expanded", "false");
+      $("appsToggleBtn").textContent = "View more app";
+    }
     $("title").textContent = view === "adminView" ? "All reviews" : view === "loginView" ? "Admin login" : view === "promoGate" ? "Email preferences" : "Rate your visit";
   }
 
@@ -299,6 +309,14 @@
       $("sendBtn").disabled = false;
       $("sendBtn").textContent = "Send review";
     }
+  });
+
+  $("appsToggleBtn").addEventListener("click", () => {
+    const panel = $("publicApps");
+    const willOpen = panel.classList.contains("hide");
+    panel.classList.toggle("hide", !willOpen);
+    $("appsToggleBtn").setAttribute("aria-expanded", String(willOpen));
+    $("appsToggleBtn").textContent = willOpen ? "Hide apps" : "View more app";
   });
 
   $("loginBtn").addEventListener("click", () => showView("loginView"));
