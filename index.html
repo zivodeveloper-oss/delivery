@@ -148,7 +148,8 @@
   // Must match the username used when creating the Firebase admin account.
   // The corresponding Firebase Authentication email is this username lowercased + @reviewdesk.app.
   const ADMIN_USERNAME = "ADMINISRISHABANDHEISTHEKING";
-  const ADMIN_EMAIL = ADMIN_USERNAME.toLowerCase() + "@reviewdesk.app";
+  // This must exactly match the admin email created in Firebase Authentication.
+  const ADMIN_EMAIL = "adminisrishabandheistheking@gmail.com";
 
   const $ = id => document.getElementById(id);
   const app = initializeApp(firebaseConfig);
@@ -275,8 +276,11 @@
 
     const username = $("user").value.trim();
     const password = $("pass").value;
-    if (username !== ADMIN_USERNAME || !password) {
-      showMessage(msg, "Wrong username or password.");
+    const normalizedUsername = username.trim().toLowerCase();
+    const allowedUsername = ADMIN_USERNAME.toLowerCase();
+    const allowedEmail = ADMIN_EMAIL.toLowerCase();
+    if ((normalizedUsername !== allowedUsername && normalizedUsername !== allowedEmail) || !password) {
+      showMessage(msg, "Enter the admin username or the registered admin email, plus its Firebase password.");
       return;
     }
 
