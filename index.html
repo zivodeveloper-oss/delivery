@@ -74,6 +74,10 @@
     .promo-row { display:flex; gap:10px; align-items:flex-start; margin:14px 0; color:var(--ink); }
     .promo-row input { width:auto; margin-top:5px; }
     .promo-card { margin-bottom:14px; }
+    .promo-inline { display:flex; align-items:center; gap:5px; margin:0; font-size:.82rem; white-space:nowrap; }
+    .promo-inline input { width:auto; margin:0; }
+    .promo-email-wrap { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+    .promo-email-wrap button { margin-top:10px; }
     @media (max-width:420px) { .card { padding:17px; } .star { width:2.25rem; height:2.25rem; font-size:2.25rem; } }
   </style>
 </head>
@@ -82,12 +86,23 @@
   <header>
     <h1 id="title">Rate your visit</h1>
     <div class="top-actions">
+      <label class="promo-inline" for="promoOptIn">
+        <input id="promoOptIn" type="checkbox">
+        <span>Get app updates</span>
+      </label>
       <button class="ghost" id="appsToggleBtn" type="button" aria-expanded="false" aria-controls="publicApps">View more app</button>
       <button class="ghost" id="loginBtn" type="button">Admin login</button>
     </div>
   </header>
 
   <div id="setup" class="setup hide" role="alert"></div>
+
+  <div id="promoEmailWrap" class="promo-email-wrap hide">
+    <label for="promoEmail">Email address for app updates</label>
+    <input id="promoEmail" type="email" autocomplete="email" placeholder="you@example.com">
+    <div id="promoEmailMsg" class="hint" role="status">Enter a valid email address to subscribe.</div>
+    <button id="savePromoEmail" type="button">Save email</button>
+  </div>
 
   <section id="publicApps" class="card apps-card hide" aria-label="More apps">
     <h2>More apps</h2>
@@ -133,27 +148,12 @@
     <div class="msg err hide" id="loginMsg" role="alert"></div>
   </section>
 
-  <section id="promoGate" class="card hide">
-    <h2>Stay updated?</h2>
-    <p class="hint">Would you like to receive promotional emails about our apps? This is optional.</p>
-    <label class="promo-row" for="promoGateCheck">
-      <input id="promoGateCheck" type="checkbox">
-      <span>Yes, I would like to receive promotional emails about these apps.</span>
-    </label>
-    <button id="continueAdmin" type="button">Continue to admin panel</button>
-  </section>
-
   <section id="adminView" class="hide">
     <div class="card">
       <div class="summary">
         <div><div class="big" id="avg">–</div><div class="hint">overall out of 5</div></div>
         <div><div class="stars sm" id="avgStars"></div><div class="hint" id="count">0 reviews</div></div>
       </div>
-      <div class="promo-row">
-        <input id="promoPanelCheck" type="checkbox">
-        <label for="promoPanelCheck" style="margin:0">Receive promotional emails about our apps (optional)</label>
-      </div>
-      <div class="hint" id="promoStatus">Your preference is saved on this browser only.</div>
       <button class="ghost" id="logoutBtn" type="button">Log out</button>
       <div class="msg hide" id="adminMsg" role="status"></div>
     </div>
@@ -234,15 +234,17 @@
   });
 
   function showView(view) {
-    ["rateView", "loginView", "promoGate", "adminView"].forEach(id => $(id).classList.toggle("hide", id !== view));
+    ["rateView", "loginView", "adminView"].forEach(id => $(id).classList.toggle("hide", id !== view));
     $("loginBtn").classList.toggle("hide", view !== "rateView");
+    $("promoEmailWrap").classList.toggle("hide", view !== "rateView" || !$("promoOptIn").checked);
     $("appsToggleBtn").classList.toggle("hide", view !== "rateView");
+    $("promoOptIn").closest("label").classList.toggle("hide", view !== "rateView");
     if (view !== "rateView") {
       $("publicApps").classList.add("hide");
       $("appsToggleBtn").setAttribute("aria-expanded", "false");
       $("appsToggleBtn").textContent = "View more app";
     }
-    $("title").textContent = view === "adminView" ? "All reviews" : view === "loginView" ? "Admin login" : view === "promoGate" ? "Email preferences" : "Rate your visit";
+    $("title").textContent = view === "adminView" ? "All reviews" : view === "loginView" ? "Admin login" : "Rate your visit";
   }
 
   function showMessage(el, message, type = "err") {
@@ -311,7 +313,47 @@
     }
   });
 
+  $("promoOptIn").addEventListener("change", event => {
+    const enabled = event.target.checked;
+    $("promoEmailWrap").classList.toggle("hide", !enabled);
+    if (!enabled) {
+      localStorage.removeItem("reviewPromoEmail");
+      $("promoEmail").value = "";
+      $("promoEmailMsg").textContent = "Promotional email updates are turned off.";
+    } else {
+      $("promoEmail").focus();
+      $("promoEmailMsg").textContent = "Enter a valid email address, then select Save email.";
+    }
+  });
+
+  $("savePromoEmail").addEventListener("click", () => {
+    const email = $("promoEmail").value.trim();
+    const validEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);
+    if (!validEmail) {
+      $("promoEmail").setCustomValidity("Please enter a valid email address.");
+      $("promoEmail").reportValidity();
+      $("promoEmailMsg").textContent = "Please enter a valid email address.";
+      return;
+    }
+    $("promoEmail").setCustomValidity("");
+    localStorage.setItem("reviewPromoEmail", email);
+    $("promoEmailMsg").textContent = "Email saved on this browser.";
+  });
+
   $("appsToggleBtn").addEventListener("click", () => {
+    const optedIn = $("promoOptIn").checked;
+    const email = $("promoEmail").value.trim();
+    const savedEmail = localStorage.getItem("reviewPromoEmail") || "";
+    const validEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email);
+    const savedEmailValid = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(savedEmail);
+
+    if (optedIn && (!validEmail || email.toLowerCase() !== savedEmail.toLowerCase() || !savedEmailValid)) {
+      $("promoEmailWrap").classList.remove("hide");
+      $("promoEmailMsg").textContent = "Enter a valid email address and select Save email before opening the app list. Or untick Get app updates to continue without subscribing.";
+      $("promoEmail").focus();
+      return;
+    }
+
     const panel = $("publicApps");
     const willOpen = panel.classList.contains("hide");
     panel.classList.toggle("hide", !willOpen);
@@ -340,33 +382,14 @@
     try {
       await signInWithEmailAndPassword(auth, ADMIN_EMAIL, password);
       $("pass").value = "";
-      $("promoGateCheck").checked = localStorage.getItem("reviewPromoOptIn") === "true";
-      showView("promoGate");
+      showView("adminView");
+      startReviewsListener();
     } catch (error) {
       console.error("Admin login failed:", error);
       showMessage(msg, firebaseErrorMessage(error));
     } finally {
       $("doLogin").disabled = false;
     }
-  });
-
-  function savePromoPreference(checked) {
-    localStorage.setItem("reviewPromoOptIn", checked ? "true" : "false");
-    $("promoGateCheck").checked = checked;
-    $("promoPanelCheck").checked = checked;
-    $("promoStatus").textContent = checked
-      ? "Preference saved on this browser: opted in."
-      : "Preference saved on this browser: opted out.";
-  }
-
-  $("continueAdmin").addEventListener("click", () => {
-    savePromoPreference($("promoGateCheck").checked);
-    showView("adminView");
-    startReviewsListener();
-  });
-
-  $("promoPanelCheck").addEventListener("change", event => {
-    savePromoPreference(event.target.checked);
   });
 
   $("logoutBtn").addEventListener("click", async () => {
@@ -482,13 +505,8 @@
     }
 
     if (user && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
-      const optedIn = localStorage.getItem("reviewPromoOptIn") === "true";
-      $("promoGateCheck").checked = optedIn;
-      $("promoPanelCheck").checked = optedIn;
-      $("promoStatus").textContent = optedIn
-        ? "Preference saved on this browser: opted in."
-        : "Preference saved on this browser: opted out.";
-      showView("promoGate");
+      showView("adminView");
+      startReviewsListener();
     } else if (user) {
       signOut(auth);
       showView("rateView");
